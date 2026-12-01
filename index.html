@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<!-- DECOSHIP V23.0 : sous-traitant choisi dans chaque impression ou panneau — présentation projets alignée sur la maquette, aperçu PDF devis/facture importés, navigation retour. -->
+<!-- DECOSHIP V23.1 : main-d’œuvre globale pour impressions numériques et panneaux publicitaires — présentation projets alignée sur la maquette, aperçu PDF devis/facture importés, navigation retour. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0C6B74">
-<title>DECOSHIP Clients V23.0 - Sous-traitant par ligne</title>
+<title>DECOSHIP Clients V23.1 - Main-d’œuvre globale impressions et panneaux</title>
 <style>
 :root{--d:#0C6B74;--b:#1C93A9;--o:#F08628;--y:#FCC019;--bg:#f3f7f7;--ink:#17343a;--muted:#6e858a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Arial,sans-serif;color:var(--ink)}
@@ -828,7 +828,15 @@ function renderQuoteLines(){
      <div><label>Prix d'achat TTC (€)</label><input type="number" min="0" step="0.01" data-itemfield="purchase" data-parent="${i}" data-item="${j}" value="${it.purchase??0}" placeholder="Coût d'achat total"></div>
      <div><label>Prix de vente TTC (€)</label><input type="number" min="0" step="0.01" data-itemfield="sale" data-parent="${i}" data-item="${j}" value="${it.sale??0}" placeholder="Prix facturé"></div>
     </div></div>`).join('')}
-    <button type="button" class="alt" data-addsub="${i}">＋ Ajouter ${l.type==='Panneaux publicitaires'?'un panneau':'une impression'}</button>`;
+    <button type="button" class="alt" data-addsub="${i}">＋ Ajouter ${l.type==='Panneaux publicitaires'?'un panneau':'une impression'}</button>
+    <div class="full materialRow" style="background:#fffaf6;border-color:#e7d5c8">
+     <div class="materialRowHead"><b>Main-d’œuvre pour l’ensemble des ${l.type==='Panneaux publicitaires'?'panneaux':'impressions'}</b></div>
+     <div class="materialGrid">
+      <div><label>Nombre d’heures</label><input type="number" min="0" step="0.25" data-qfield="hours" value="${l.hours??0}" placeholder="Nombre d’heures total"></div>
+      <div><label>Taux horaire facturé (€ / h)</label><input type="number" min="0" step="0.01" data-qfield="hourly" value="${l.hourly??0}" placeholder="Taux horaire"></div>
+     </div>
+     <div class="muted">Cette main-d’œuvre est appliquée une seule fois à l’ensemble des lignes de cette prestation.</div>
+    </div>`;
   } else {
    body=`${l.items.map((it,j)=>`<div class="full materialRow" data-subitem="${i}-${j}">
     <div class="materialRowHead"><b>Divers ${j+1}</b><button type="button" class="danger materialDelete" data-subdelete="${i}-${j}">Supprimer</button></div>
@@ -956,7 +964,7 @@ function quoteLineNumbers(l){
  }
  else if(l.type==='Découpe adhésive'){(l.items||[]).forEach(it=>{const cost=(Number(it.length)||0)*(Number(it.priceTtc)||0);purchase+=cost;sale+=cost*(Number(it.coefficient)||2);});labor=(Number(l.hours)||0)*(Number(l.hourly)||0);}
  else if(l.type==='Textes adhésifs'){purchase=Number(l.estimatedMaterialCost)||0;(l.items||[]).forEach(it=>sale+=Number(it.sale)||0);labor=(Number(l.hours)||0)*(Number(l.hourly)||0);}
- else if(l.type==='Panneaux publicitaires'||l.type==='Impressions numériques'){(l.items||[]).forEach(it=>{const p=Number(it.purchase)||0;purchase+=p;sale+=Number(it.sale)||0;});}
+ else if(l.type==='Panneaux publicitaires'||l.type==='Impressions numériques'){(l.items||[]).forEach(it=>{const p=Number(it.purchase)||0;purchase+=p;sale+=Number(it.sale)||0;});labor=(Number(l.hours)||0)*(Number(l.hourly)||0);}
  else if(l.type==='Divers'){(l.items||[]).forEach(it=>{const p=Number(it.purchase)||0;purchase+=p;sale+=Number(it.sale)||0;});}
  const margin=sale-purchase;return {purchase,sale,margin,labor,total:sale+labor};
 }
