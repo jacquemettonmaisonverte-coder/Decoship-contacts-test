@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<!-- DECOSHIP V22.9 : choix du sous-traitant pour impressions et panneaux — présentation projets alignée sur la maquette, aperçu PDF devis/facture importés, navigation retour. -->
+<!-- DECOSHIP V23.0 : sous-traitant choisi dans chaque impression ou panneau — présentation projets alignée sur la maquette, aperçu PDF devis/facture importés, navigation retour. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0C6B74">
-<title>DECOSHIP Clients V22.9 - Choix du sous-traitant</title>
+<title>DECOSHIP Clients V23.0 - Sous-traitant par ligne</title>
 <style>
 :root{--d:#0C6B74;--b:#1C93A9;--o:#F08628;--y:#FCC019;--bg:#f3f7f7;--ink:#17343a;--muted:#6e858a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Arial,sans-serif;color:var(--ink)}
@@ -773,18 +773,9 @@ function newQuoteLine(type='Covering'){
  const base={type,status:'À produire',description:'',pricing:'calculated',materialName:'',catalogId:'',quantity:0,unit:'ML',purchaseUnit:0,coefficient:2,manualSale:0,hours:0,hourly:0,items:[],tierPrices:[],purchasePlan:{},vat:20};
  if(type==='Textes adhésifs') return {...base,items:[{text:'',color:'',colorCatalogId:'',length:'',font:'',sale:0}],estimatedMaterialCost:0,hours:0,hourly:0};
  if(type==='Découpe adhésive') return {...base,items:[{description:'',supplier:'',catalogId:'',product:'',brand:'',reference:'',color:'',length:0,priceTtc:0,vat:20,coefficient:2}]};
- if(type==='Panneaux publicitaires'||type==='Impression numérique') return {...base,items:[{description:'',length:0,height:0,supplier:'',catalogId:'',purchase:0,sale:0}]};
+ if(type==='Panneaux publicitaires'||type==='Impressions numériques') return {...base,items:[{description:'',length:0,height:0,subcontractor:'',purchase:0,sale:0}]};
  if(type==='Divers') return {...base,items:[{description:'',supplier:'',purchase:0,sale:0}]};
  return base;
-}
-function quoteFilmSearchMarkup(line){
- const subcontractors=['Saxo Print','EasyFlyer','Obiprint','PrintOclock','Webcomforyou'];
- if(['Panneaux publicitaires','Impressions numériques'].includes(line.type)){
-  return `<div class="full"><label><b>Choix du sous-traitant</b></label><select data-qfield="subcontractor"><option value="">Choisir un sous-traitant…</option>${subcontractors.map(name=>`<option value="${esc(name)}" ${line.subcontractor===name?'selected':''}>${esc(name)}</option>`).join('')}</select></div>`;
- }
- const selected=(materialCatalog||[]).find(x=>x.id===line.catalogId);
- const label=selected?[selected.supplier,selected.brand,selected.reference,selected.color||selected.product].filter(Boolean).join(' · '):(line.materialName||'');
- return `<div class="full catalogPicker"><label><b>Choix du film</b></label><input type="search" data-film-search placeholder="Tape les premières lettres : fournisseur, marque, référence ou couleur…" autocomplete="off"><select data-film-select><option value="">Tape les premières lettres pour rechercher dans tout le catalogue…</option>${selected?`<option value="${esc(selected.id)}" selected>${esc(label)}</option>`:''}</select><div class="catalogSearchHint" data-film-selected>${label?'Film sélectionné : '+esc(label):'Recherche intelligente dans toutes les références et tous les fournisseurs.'}</div></div>`;
 }
 function renderQuoteLines(){
  const host=$('quoteLines'); if(!host)return;
@@ -833,7 +824,7 @@ function renderQuoteLines(){
      <div class="full"><label>Description / support</label><input data-itemfield="description" data-parent="${i}" data-item="${j}" value="${esc(it.description||'')}" placeholder="Ex. Dibond, PVC, bâche, vinyle imprimé…"></div>
      <div><label>Longueur (cm)</label><input type="number" min="0" step="0.1" data-itemfield="length" data-parent="${i}" data-item="${j}" value="${it.length??''}" placeholder="Longueur"></div>
      <div><label>Hauteur (cm)</label><input type="number" min="0" step="0.1" data-itemfield="height" data-parent="${i}" data-item="${j}" value="${it.height??''}" placeholder="Hauteur"></div>
-     <div class="full"><label>Fournisseur</label><input type="search" data-supplier-search="${i}-${j}" value="${esc(it.supplier||'')}" placeholder="Rechercher dans l’onglet Fournisseurs…" autocomplete="off"><select data-supplier-choice="${i}-${j}"><option value="">Choisir un fournisseur…</option></select><div class="catalogSearchHint">Recherche dans les fournisseurs uniquement, pas dans les matières.</div></div>
+     <div class="full"><label>Choix du sous-traitant</label><select data-itemfield="subcontractor" data-parent="${i}" data-item="${j}"><option value="">Choisir un sous-traitant…</option>${['Saxo Print','EasyFlyer','Obiprint','PrintOclock','Webcomforyou'].map(name=>`<option value="${esc(name)}" ${it.subcontractor===name?'selected':''}>${esc(name)}</option>`).join('')}</select></div>
      <div><label>Prix d'achat TTC (€)</label><input type="number" min="0" step="0.01" data-itemfield="purchase" data-parent="${i}" data-item="${j}" value="${it.purchase??0}" placeholder="Coût d'achat total"></div>
      <div><label>Prix de vente TTC (€)</label><input type="number" min="0" step="0.01" data-itemfield="sale" data-parent="${i}" data-item="${j}" value="${it.sale??0}" placeholder="Prix facturé"></div>
     </div></div>`).join('')}
@@ -849,7 +840,7 @@ function renderQuoteLines(){
     </div></div>`).join('')}
     <button type="button" class="alt" data-addsub="${i}">＋ Ajouter une ligne Divers</button>`;
   }
-  return `<div class="materialRow" data-qline="${i}"><div class="materialRowHead"><div class="materialRowTitle">Prestation ${i+1} – ${esc(l.type)}</div><button type="button" class="materialDelete danger" data-qdelete="${i}">Supprimer</button></div><div class="materialGrid"><div class="full"><label>Type de prestation</label><select data-qfield="type">${quoteTypes.map(t=>`<option value="${esc(t)}" ${l.type===t?'selected':''}>${esc(t)}</option>`).join('')}</select></div><div class="full"><label>Statut de cette prestation</label><select data-qfield="status">${['Demande','RDV','Devis à réaliser','Devis envoyé','À produire','Produit','À poser','Posé','Terminé'].map(v=>`<option value="${v}" ${(l.status||'À produire')===v?'selected':''}>${v}</option>`).join('')}</select></div>${quoteFilmSearchMarkup(l)}${body}</div><div class="materialSummary" data-qsummary></div></div>`;
+  return `<div class="materialRow" data-qline="${i}"><div class="materialRowHead"><div class="materialRowTitle">Prestation ${i+1} – ${esc(l.type)}</div><button type="button" class="materialDelete danger" data-qdelete="${i}">Supprimer</button></div><div class="materialGrid"><div class="full"><label>Type de prestation</label><select data-qfield="type">${quoteTypes.map(t=>`<option value="${esc(t)}" ${l.type===t?'selected':''}>${esc(t)}</option>`).join('')}</select></div><div class="full"><label>Statut de cette prestation</label><select data-qfield="status">${['Demande','RDV','Devis à réaliser','Devis envoyé','À produire','Produit','À poser','Posé','Terminé'].map(v=>`<option value="${v}" ${(l.status||'À produire')===v?'selected':''}>${v}</option>`).join('')}</select></div>${body}</div><div class="materialSummary" data-qsummary></div></div>`;
  }).join('');
  host.querySelectorAll('[data-qline]').forEach(card=>{
   const i=Number(card.dataset.qline),line=editingQuoteLines[i];
@@ -938,7 +929,7 @@ function renderQuoteLines(){
    });
   }
 
-  card.querySelectorAll('[data-addsub]').forEach(btn=>btn.onclick=()=>{const t=line.type;const item=t==='Textes adhésifs'?{text:'',color:line.color||'',colorCatalogId:line.catalogId||'',length:'',font:'',sale:0}:t==='Découpe adhésive'?{description:'',supplier:line.supplier||'',catalogId:line.catalogId||'',product:line.reference||'',brand:line.brand||'',reference:line.reference||'',color:line.color||'',length:0,priceTtc:Number(line.purchaseUnit)||0,vat:Number(line.vat)||20,coefficient:2}:t==='Divers'?{description:'',supplier:line.supplier||'',catalogId:line.catalogId||'',purchase:0,sale:0}:{description:'',length:0,height:0,supplier:line.supplier||'',catalogId:line.catalogId||'',purchase:0,sale:0};line.items.push(item);renderQuoteLines();});
+  card.querySelectorAll('[data-addsub]').forEach(btn=>btn.onclick=()=>{const t=line.type;const item=t==='Textes adhésifs'?{text:'',color:line.color||'',colorCatalogId:line.catalogId||'',length:'',font:'',sale:0}:t==='Découpe adhésive'?{description:'',supplier:line.supplier||'',catalogId:line.catalogId||'',product:line.reference||'',brand:line.brand||'',reference:line.reference||'',color:line.color||'',length:0,priceTtc:Number(line.purchaseUnit)||0,vat:Number(line.vat)||20,coefficient:2}:t==='Divers'?{description:'',supplier:line.supplier||'',catalogId:line.catalogId||'',purchase:0,sale:0}:{description:'',length:0,height:0,subcontractor:'',purchase:0,sale:0};line.items.push(item);renderQuoteLines();});
   card.querySelectorAll('[data-subdelete]').forEach(btn=>btn.onclick=()=>{const j=Number(btn.dataset.subdelete.split('-')[1]);line.items.splice(j,1);renderQuoteLines();});
   card.querySelector('[data-qdelete]').onclick=()=>{editingQuoteLines.splice(i,1);renderQuoteLines();};
  });
