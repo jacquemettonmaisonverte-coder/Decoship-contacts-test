@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<!-- DECOSHIP V23.1 : main-d’œuvre globale pour impressions numériques et panneaux publicitaires — présentation projets alignée sur la maquette, aperçu PDF devis/facture importés, navigation retour. -->
+<!-- DECOSHIP V23.2 : main-d’œuvre globale pour impressions numériques et panneaux publicitaires — présentation projets alignée sur la maquette, aperçu PDF devis/facture importés, navigation retour. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0C6B74">
-<title>DECOSHIP Clients V23.1 - Main-d’œuvre globale impressions et panneaux</title>
+<title>DECOSHIP Clients V23.2 - Main-d’œuvre globale impressions et panneaux</title>
 <style>
 :root{--d:#0C6B74;--b:#1C93A9;--o:#F08628;--y:#FCC019;--bg:#f3f7f7;--ink:#17343a;--muted:#6e858a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Arial,sans-serif;color:var(--ink)}
@@ -740,6 +740,13 @@ function updateProcurementSummaries(){
 }
 function euro(n){return new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(Number(n)||0);}
 function updateMaterialCosts(){
+ // En mode Devis Multi-prestations, le récapitulatif global doit être calculé
+ // exclusivement à partir des prestations (dont Covering et sa main-d’œuvre).
+ // L'ancien calculateur simple ne doit pas écraser ce total avec ses champs à zéro.
+ if(document.querySelector('[data-qline]')){
+  if(typeof updateQuoteLines==='function') updateQuoteLines();
+  return;
+ }
  const service=$('serviceType')?.value||'covering', margin=Math.max(1,Number($('materialMargin')?.value)||1);
  let purchase=0,sale=0;
  document.querySelectorAll('[data-material-cost]').forEach(el=>{
