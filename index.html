@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<!-- DECOSHIP V23.2 : main-d’œuvre globale pour impressions numériques et panneaux publicitaires — présentation projets alignée sur la maquette, aperçu PDF devis/facture importés, navigation retour. -->
+<!-- DECOSHIP V23.4 : main-d’œuvre globale pour impressions numériques et panneaux publicitaires — présentation projets alignée sur la maquette, aperçu PDF devis/facture importés, navigation retour. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0C6B74">
-<title>DECOSHIP Clients V23.2 - Main-d’œuvre globale impressions et panneaux</title>
+<title>DECOSHIP Clients V23.4 - Main-d’œuvre globale impressions et panneaux</title>
 <style>
 :root{--d:#0C6B74;--b:#1C93A9;--o:#F08628;--y:#FCC019;--bg:#f3f7f7;--ink:#17343a;--muted:#6e858a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Arial,sans-serif;color:var(--ink)}
@@ -281,7 +281,7 @@ main{max-width:none;width:100%;padding:14px 18px}
 <div class="card">
 <div class="row"><div><label>Nom / Prénom</label><input id="name" autocomplete="name" placeholder="Jean Dupont"></div><div><label>Société</label><input id="company" placeholder="Entreprise"></div></div>
 <div><label>Nom du bateau</label><input id="boat" placeholder="Nom du bateau"></div>
-<div id="clientStatusField"><label>Statut du client</label><select id="clientStatusSelect" aria-label="Statut du client"><option>Demande</option><option>RDV</option><option>Devis à réaliser</option><option>Devis envoyé</option><option>À produire</option><option>Produit</option><option>À poser</option><option>Posé</option><option>Terminé</option></select></div>
+
 <div class="row"><div><label>Téléphone</label><input id="phone" type="tel" placeholder="06 00 00 00 00"></div><div><label>E-mail</label><input id="email" type="email" placeholder="contact@entreprise.fr"></div></div>
 <div id="projectNameField"><label>Intitulé du projet</label><input id="project" placeholder="Ex. : Covering coque, intérieur cabine…"></div>
 <div class="row" id="projectMetaFields"><div><label>Statut du projet</label><select id="status" aria-label="Statut du projet">
@@ -1515,25 +1515,11 @@ function normalizeClientStatus(value){
 }
 function getContactClientStatus(c){
  if(!c)return 'Demande';
- const explicit=String(c.clientStatus||'').trim();
- const projectStatuses=Array.isArray(c.projects)
-   ? c.projects.map(p=>String((p&&p.originalStatus)||(p&&p.status)||'').trim()).filter(Boolean)
-   : [];
- const projectStatus=projectStatuses.find(v=>normalizeClientStatus(v)!=='Demande')||projectStatuses[0]||'';
- const legacy=String(c.status||'').trim();
- // Une version de test a pu initialiser clientStatus à Demande par défaut.
- // Si un statut de projet plus précis existe, on le reprend pour le classement.
- if(explicit){
-   const normalizedExplicit=normalizeClientStatus(explicit);
-   if(normalizedExplicit==='Demande'&&projectStatus&&normalizeClientStatus(projectStatus)!=='Demande'){
-     return normalizeClientStatus(projectStatus);
-   }
-   return normalizedExplicit;
- }
- if(legacy&&normalizeClientStatus(legacy)!=='Demande')return normalizeClientStatus(legacy);
- if(projectStatus)return normalizeClientStatus(projectStatus);
- if(legacy)return normalizeClientStatus(legacy);
- return 'Demande';
+ const projects=Array.isArray(c.projects)?c.projects:[];
+ if(!projects.length)return 'Demande';
+ // La fiche contact est classée selon le statut du projet le plus récent.
+ const p=projects[0];
+ return normalizeClientStatus((p&&p.status)||'Demande');
 }
 function clientColumnForStatus(value){
  const n=normalizeClientStatus(value);
@@ -1541,6 +1527,29 @@ function clientColumnForStatus(value){
  if(n==='Produit')return 'À produire';
  if(n==='Posé')return 'À poser';
  return n;
+}
+async function saveProjectStatus(contactId,projectIndex,value){
+ const c=await getContact(contactId);if(!c)return;
+ if(!Array.isArray(c.projects)||!c.projects[projectIndex])return;
+ const status=normalizeStatus(value);
+ c.projects[projectIndex].status=status;
+ c.projects[projectIndex].originalStatus=status;
+ await dbPut(c);
+ await showContact(contactId);
+ await render();
+ if(typeof window.refreshPlanning==='function')await window.refreshPlanning();
+}
+async function saveProjectReminder(contactId,projectIndex,value){
+ const c=await getContact(contactId);if(!c)return;
+ if(!Array.isArray(c.projects)||!c.projects[projectIndex])return;
+ c.projects[projectIndex].follow=value||'';
+ // Synchroniser les anciens champs du premier projet pour compatibilité,
+ // sans toucher aux rappels des autres projets.
+ if(projectIndex===0)c.follow=value||'';
+ await dbPut(c);
+ if(typeof window.refreshPlanning==='function')await window.refreshPlanning();
+ // Actualiser la fiche pour afficher la date enregistrée.
+ await showContact(contactId);
 }
 async function saveClientStatus(id,value){
  const c=await getContact(id);if(!c)return;
@@ -1567,7 +1576,8 @@ async function render(){
   const label=(String(c.boat||'').trim()||String(c.company||'').trim()||String(c.name||'').trim()||'Client');
   const tone=st==='Devis envoyé'?'greenDark':st==='Produit'?'red':st==='Posé'?'black':def.color;
   const btn=document.createElement('button');btn.type='button';btn.className='kanbanClient '+tone;
-  btn.innerHTML='<b>'+esc(label)+'</b>'+(c.boat&&c.company?'<small>'+esc(c.company)+'</small>':'');
+  const projectSummary=(Array.isArray(c.projects)?c.projects:[]).map(pr=>'<small style="display:block;margin-top:3px;white-space:normal">'+esc(pr.name||'Projet')+' — '+esc(normalizeStatus(pr.status))+'</small>').join('');
+  btn.innerHTML='<b>'+esc(label)+'</b>'+(c.boat&&c.company?'<small>'+esc(c.company)+'</small>':'')+projectSummary;
   btn.onclick=()=>showContact(c.id);host.appendChild(btn);
  });
  board.querySelectorAll('.kanbanColumn').forEach(col=>{
@@ -1612,17 +1622,16 @@ async function showContact(id){
   $('detailTitle').textContent=x.name||'Contact';
   let h='';
   const row=(label,val)=>'<div class="detailRow"><div class="detailLabel">'+label+'</div><div class="detailValue">'+esc(val||'—')+'</div></div>';
-  const currentClientStatus=getContactClientStatus(x);
   h+='<div class="detailTopLayout"><div class="detailInfoBox">'+row('Nom',x.name)+row('Téléphone',x.phone)+row('E-mail',x.email)+row('Emplacement',x.boat||x.company)+'</div>'+
-    '<div class="detailStatusBox"><div class="detailLabel">STATUT</div><select aria-label="Statut du client" onchange="saveClientStatus('+Number(x.id)+',this.value)">'+
-    ['Demande','RDV','Devis à réaliser','Devis envoyé','À produire','Produit','À poser','Posé','Terminé'].map(v=>'<option value="'+v+'" '+(currentClientStatus===v?'selected':'')+'>'+v+'</option>').join('')+
-    '</select></div><button type="button" class="detailReturn" onclick="view(&quot;list&quot;)">◀ Retour</button></div>';
+    '<button type="button" class="detailReturn" onclick="view(&quot;list&quot;)">◀ Retour</button></div>';
   h+='<div class="detailProjectsArea"><div class="detailRow"><div class="detailLabel">Projets</div><div class="projectActions"><button onclick="newProject('+x.id+')">➕ Nouveau projet</button></div>'
     +'<div class="muted" style="margin-top:8px">Chaque projet possède son statut, son montant de devis et son montant de facture, en plus de ses photos et notes.</div></div>';
 
   (x.projects||[]).forEach((p,projectIndex)=>{
     h+='<div class="projectCard">'+
-      '<div class="projectHead"><div><b>⛵ '+esc(p.name||'Projet sans nom')+'</b><div class="muted">'+esc(normalizeStatus(p.status))+(p.follow?' · Rappel : '+esc(p.follow):'')+'</div></div><span class="projectStatus '+statusClass(normalizeStatus(p.status))+'">'+esc(normalizeStatus(p.status))+'</span></div>'+
+      '<div class="projectHead"><div><b>⛵ '+esc(p.name||'Projet sans nom')+'</b></div><div class="projectStatusControl" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap"><div><label style="display:block;font-size:11px;font-weight:800;margin-bottom:4px">STATUT DU PROJET</label><select aria-label="Statut du projet" onchange="saveProjectStatus('+Number(x.id)+','+Number(projectIndex)+',this.value)">'+
+      ['Demande','RDV','Devis à réaliser','Devis envoyé','En attente','À produire','Produit','À poser','Posé','Terminé'].map(v=>'<option value="'+v+'" '+(normalizeStatus(p.status)===v?'selected':'')+'>'+v+'</option>').join('')+
+      '</select></div><div><label style="display:block;font-size:11px;font-weight:800;margin-bottom:4px">🔔 RAPPEL</label><input type="date" aria-label="Date de rappel du projet" value="'+esc(p.follow||'')+'" onchange="saveProjectReminder('+Number(x.id)+','+Number(projectIndex)+',this.value)" style="min-width:145px;max-width:180px"></div></div></div>'+
       '<div class="amounts financeSummary"><div><strong>💶 Suivi financier</strong></div><div>Devis : '+(p.quoteAmount!==''&&p.quoteAmount!=null?esc(money(p.quoteAmount)):'—')+'</div><div>Acompte : '+(p.depositAmount!==''&&p.depositAmount!=null?esc(money(p.depositAmount)):'—')+' &nbsp; '+(p.depositStatus==='paid'?'☑ Réglé':'☐ En attente')+'</div>'+(p.depositStatus==='paid'?'<div>Solde : '+esc(money(Math.max(0,Number(p.quoteAmount||0)-Number(p.depositAmount||0))))+' &nbsp; '+(p.balanceStatus==='paid'?'☑ Réglé':'☐ En attente')+'</div>':'')+'<div>Total facture : '+(p.invoiceAmount!==''&&p.invoiceAmount!=null?esc(money(p.invoiceAmount)):'—')+'</div></div>'+
       projectPdfMarkup(p,projectIndex)+
 
