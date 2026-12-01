@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<!-- DECOSHIP V22.8 : correction modification fiche client — présentation projets alignée sur la maquette, aperçu PDF devis/facture importés, navigation retour. -->
+<!-- DECOSHIP V22.9 : choix du sous-traitant pour impressions et panneaux — présentation projets alignée sur la maquette, aperçu PDF devis/facture importés, navigation retour. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0C6B74">
-<title>DECOSHIP Clients V22.8 - Correction modification client</title>
+<title>DECOSHIP Clients V22.9 - Choix du sous-traitant</title>
 <style>
 :root{--d:#0C6B74;--b:#1C93A9;--o:#F08628;--y:#FCC019;--bg:#f3f7f7;--ink:#17343a;--muted:#6e858a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Arial,sans-serif;color:var(--ink)}
@@ -778,6 +778,10 @@ function newQuoteLine(type='Covering'){
  return base;
 }
 function quoteFilmSearchMarkup(line){
+ const subcontractors=['Saxo Print','EasyFlyer','Obiprint','PrintOclock','Webcomforyou'];
+ if(['Panneaux publicitaires','Impressions numériques'].includes(line.type)){
+  return `<div class="full"><label><b>Choix du sous-traitant</b></label><select data-qfield="subcontractor"><option value="">Choisir un sous-traitant…</option>${subcontractors.map(name=>`<option value="${esc(name)}" ${line.subcontractor===name?'selected':''}>${esc(name)}</option>`).join('')}</select></div>`;
+ }
  const selected=(materialCatalog||[]).find(x=>x.id===line.catalogId);
  const label=selected?[selected.supplier,selected.brand,selected.reference,selected.color||selected.product].filter(Boolean).join(' · '):(line.materialName||'');
  return `<div class="full catalogPicker"><label><b>Choix du film</b></label><input type="search" data-film-search placeholder="Tape les premières lettres : fournisseur, marque, référence ou couleur…" autocomplete="off"><select data-film-select><option value="">Tape les premières lettres pour rechercher dans tout le catalogue…</option>${selected?`<option value="${esc(selected.id)}" selected>${esc(label)}</option>`:''}</select><div class="catalogSearchHint" data-film-selected>${label?'Film sélectionné : '+esc(label):'Recherche intelligente dans toutes les références et tous les fournisseurs.'}</div></div>`;
