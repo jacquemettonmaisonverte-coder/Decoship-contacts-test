@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<!-- DECOSHIP V23.6 : main-d’œuvre globale pour impressions numériques et panneaux publicitaires — présentation projets alignée sur la maquette, aperçu PDF devis/facture importés, navigation retour. -->
+<!-- DECOSHIP V23.7 : recherche instantanée des références adhésives dans Covering — présentation projets alignée sur la maquette, aperçu PDF devis/facture importés, navigation retour. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0C6B74">
-<title>DECOSHIP Clients V23.6 - Main-d’œuvre globale impressions et panneaux</title>
+<title>DECOSHIP Clients V23.7 - Recherche instantanée des références adhésives</title>
 <style>
 :root{--d:#0C6B74;--b:#1C93A9;--o:#F08628;--y:#FCC019;--bg:#f3f7f7;--ink:#17343a;--muted:#6e858a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Arial,sans-serif;color:var(--ink)}
@@ -70,6 +70,7 @@ canvas{width:100%;height:250px;border:2px dashed #c8d8da;border-radius:14px;back
 
 .catalogPicker input[type="search"]{width:100%;margin:6px 0 8px;padding:11px 12px;border:1px solid #c8d8da;border-radius:10px;background:#fff;font:inherit}
 .catalogSearchHint{font-size:11px;color:#6e858a;margin:0 0 7px}
+.filmPicker{position:relative}.filmResults{position:relative;z-index:5;max-height:260px;overflow:auto;border:1px solid #c8d8da;border-radius:10px;background:#fff;box-shadow:0 8px 20px #17343a18;margin:-4px 0 9px}.filmResults[hidden]{display:none}.filmResult{display:block;width:100%;min-height:0;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid #e6eeee;border-radius:0;background:#fff;color:#17343a;font-size:14px;font-weight:600}.filmResult:last-child{border-bottom:0}.filmResult:active,.filmResult:focus{background:#eaf5f5;outline:2px solid #0C6B74}.filmResult small{display:block;margin-top:3px;color:#668087;font-size:11px;font-weight:400}.filmNoResult{padding:11px 12px;color:#6e858a;font-size:13px}
 .catalogPicker select{width:100%;padding:10px;border:1px solid #c8d8da;border-radius:10px;background:#fff;font:inherit}
 .quoteBreakdown{margin-top:14px;padding:14px;background:#f3f8f8;border:1px solid #d5e4e5;border-radius:12px;line-height:1.8}
 .quoteBreakdown .quoteTotal{font-size:19px;font-weight:900;color:#0C6B74;border-top:1px solid #c8d8da;margin-top:8px;padding-top:8px}
@@ -805,7 +806,7 @@ function renderQuoteLines(){
   const selectedFilm=(materialCatalog||[]).find(x=>String(x.id)===String(l.catalogId||''));
   const selectedFilmLabel=selectedFilm?[selectedFilm.supplier,selectedFilm.brand,selectedFilm.reference,selectedFilm.color||selectedFilm.product].filter(Boolean).join(' · '):'';
   if(l.type==='Covering'||l.type==='Refit intérieur'){
-   body=`<div class="full"><label>Référence de l’adhésif utilisé</label><input type="search" data-film-search list="film-suggestions-${i}" autocomplete="off" placeholder="Tape les premières lettres de la référence…" value="${esc(selectedFilm?.reference||'')}"><datalist id="film-suggestions-${i}"></datalist><div class="muted">Commence à taper la référence : les correspondances apparaissent automatiquement. Le fournisseur, la marque et le prix sont renseignés après sélection.</div></div>
+   body=`<div class="full filmPicker"><label>Référence de l’adhésif utilisé</label><input type="search" data-film-search autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Tape les premières lettres de la référence…" value="${esc(selectedFilm?.reference||'')}"><div class="filmResults" data-film-results hidden></div><div class="muted">Tape le début de la référence puis sélectionne-la dans la liste. Le fournisseur, la marque, la couleur, la laize et le prix sont renseignés automatiquement.</div></div>
    <div class="full"><label>${l.type==='Refit intérieur'?'Description du refit intérieur':'Description du covering'}</label><input data-qfield="description" value="${esc(l.description||'')}" placeholder="${l.type==='Refit intérieur'?'Ex. Habillage intérieur cabine, cloisons, meubles…':'Ex. Covering intérieur cabine'}"></div>
    <div class="full"><label>Mode de calcul</label><select data-qfield="pricing"><option value="calculated" ${l.pricing!=='manual'?'selected':''}>Matière + coefficient de marge + main-d’œuvre</option><option value="manual" ${l.pricing==='manual'?'selected':''}>Prix de vente saisi manuellement</option></select></div>
    ${l.type==='Refit intérieur'?`<div class="full"><label>Matière / support</label><input data-qfield="materialName" value="${esc(l.materialName||'')}" placeholder="Référence, couleur, support…"></div>`:''}
@@ -908,18 +909,11 @@ function renderQuoteLines(){
 
   const filmSearch=card.querySelector('[data-film-search]');
   if(filmSearch){
-   const filmList=card.querySelector('#'+CSS.escape(filmSearch.getAttribute('list')));
-   const norm=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().trim();
-   const renderFilmSuggestions=()=>{
-    const q=norm(filmSearch.value);
-    const matches=q?(materialCatalog||[]).filter(x=>norm(x.reference).startsWith(q)): [];
-    const unique=new Map();
-    matches.forEach(x=>{const key=String(x.reference||'').trim();if(key&&!unique.has(key))unique.set(key,x);});
-    if(filmList)filmList.innerHTML=Array.from(unique.values()).slice(0,80).map(x=>'<option value="'+esc(x.reference||'')+'" label="'+esc([x.supplier,x.brand,x.color||x.product].filter(Boolean).join(' · '))+'"></option>').join('');
-   };
-   const applyFilmReference=()=>{
-    const q=norm(filmSearch.value);
-    const found=(materialCatalog||[]).find(x=>norm(x.reference)===q);
+   const filmResults=card.querySelector('[data-film-results]');
+   const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+   let currentMatches=[];
+   let activeIndex=-1;
+   const chooseFilm=(found)=>{
     if(!found)return;
     line.catalogId=found.id;
     line.supplier=found.supplier||'';
@@ -930,15 +924,44 @@ function renderQuoteLines(){
     line.purchaseUnit=Number(found.priceTtc)||Number(line.purchaseUnit)||0;
     line.unit=found.unit==='U'?'U':'ML';
     line.vat=Number(found.vat)||20;
-    line.tierPrices=(Array.isArray(found.tierPrices)&&found.tierPrices.length)?found.tierPrices.map(t=>({...t})):line.tierPrices||[];
+    line.tierPrices=(Array.isArray(found.tierPrices)&&found.tierPrices.length)?found.tierPrices.map(t=>({...t})):[];
     line.purchasePlan=line.purchasePlan||{};
     renderQuoteLines();
    };
+   const renderFilmSuggestions=()=>{
+    const q=norm(filmSearch.value);
+    activeIndex=-1;
+    if(!filmResults)return;
+    if(!q){currentMatches=[];filmResults.hidden=true;filmResults.innerHTML='';return;}
+    if(!Array.isArray(materialCatalog)||!materialCatalog.length){currentMatches=[];filmResults.innerHTML='<div class="filmNoResult">Le catalogue adhésifs n’est pas chargé sur cet appareil.</div>';filmResults.hidden=false;return;}
+    const seen=new Set();
+    currentMatches=[];
+    for(const item of materialCatalog){
+     const ref=String(item.reference||'').trim();
+     const key=norm(ref);
+     if(key.startsWith(q)&&!seen.has(key)){seen.add(key);currentMatches.push(item);}
+     if(currentMatches.length>=30)break;
+    }
+    if(!currentMatches.length){filmResults.innerHTML='<div class="filmNoResult">Aucune référence ne commence par « '+esc(filmSearch.value.trim())+' ».</div>';filmResults.hidden=false;return;}
+    filmResults.innerHTML=currentMatches.map((item,index)=>'<button type="button" class="filmResult" data-film-result="'+index+'">'+esc(item.reference||'Référence')+'<small>'+esc([item.supplier,item.brand,item.color||item.product].filter(Boolean).join(' · '))+'</small></button>').join('');
+    filmResults.hidden=false;
+   };
+   filmResults?.addEventListener('mousedown',e=>{e.preventDefault();});
+   filmResults?.addEventListener('click',e=>{const btn=e.target.closest('[data-film-result]');if(!btn)return;chooseFilm(currentMatches[Number(btn.dataset.filmResult)]);});
    filmSearch.addEventListener('input',renderFilmSuggestions);
-   filmSearch.addEventListener('change',applyFilmReference);
-   filmSearch.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyFilmReference();}});
+   filmSearch.addEventListener('focus',()=>{if(filmSearch.value.trim())renderFilmSuggestions();});
+   filmSearch.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'&&currentMatches.length){e.preventDefault();activeIndex=Math.min(activeIndex+1,currentMatches.length-1);filmResults.querySelectorAll('[data-film-result]').forEach((b,k)=>b.style.background=k===activeIndex?'#eaf5f5':'#fff');}
+    else if(e.key==='ArrowUp'&&currentMatches.length){e.preventDefault();activeIndex=Math.max(activeIndex-1,0);filmResults.querySelectorAll('[data-film-result]').forEach((b,k)=>b.style.background=k===activeIndex?'#eaf5f5':'#fff');}
+    else if(e.key==='Enter'){e.preventDefault();if(activeIndex>=0&&currentMatches[activeIndex])chooseFilm(currentMatches[activeIndex]);else{const q=norm(filmSearch.value);const exact=currentMatches.find(x=>norm(x.reference)===q);if(exact)chooseFilm(exact);}}
+    else if(e.key==='Escape'){filmResults.hidden=true;}
+   });
+   filmSearch.addEventListener('change',()=>{
+    const q=norm(filmSearch.value);
+    const exact=(materialCatalog||[]).find(x=>norm(x.reference)===q);
+    if(exact)chooseFilm(exact);
+   });
   }
-
   card.querySelectorAll('[data-addsub]').forEach(btn=>btn.onclick=()=>{const t=line.type;const item=t==='Textes adhésifs'?{text:'',color:line.color||'',colorCatalogId:line.catalogId||'',length:'',font:'',sale:0}:t==='Découpe adhésive'?{description:'',supplier:line.supplier||'',catalogId:line.catalogId||'',product:line.reference||'',brand:line.brand||'',reference:line.reference||'',color:line.color||'',length:0,priceTtc:Number(line.purchaseUnit)||0,vat:Number(line.vat)||20,coefficient:2}:t==='Divers'?{description:'',supplier:line.supplier||'',catalogId:line.catalogId||'',purchase:0,sale:0}:{description:'',length:0,height:0,subcontractor:'',purchase:0,sale:0};line.items.push(item);renderQuoteLines();});
   card.querySelectorAll('[data-subdelete]').forEach(btn=>btn.onclick=()=>{const j=Number(btn.dataset.subdelete.split('-')[1]);line.items.splice(j,1);renderQuoteLines();});
   card.querySelector('[data-qdelete]').onclick=()=>{editingQuoteLines.splice(i,1);renderQuoteLines();};
